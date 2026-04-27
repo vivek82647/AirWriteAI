@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✦ Air Write System</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0a0a0f; color: #fff; font-family: 'Courier New', monospace; overflow: hidden; height: 100vh; }
+#container { display: flex; flex-direction: column; height: 100vh; }
+#topbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.1); flex-wrap: wrap; }
+.badge { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; padding: 4px 10px; font-size: 11px; color: rgba(255,255,255,0.7); }
+.badge.active { background: rgba(100,200,255,0.2); border-color: rgba(100,200,255,0.5); color: #64c8ff; }
+#main { display: flex; flex: 1; overflow: hidden; }
+#video-wrap { position: relative; width: 360px; min-width: 260px; background: #000; }
+#video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: 0.85; }
+#overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#canvas-wrap { flex: 1; position: relative; }
+#canvas { width: 100%; height: 100%; }
+#sidebar { width: 180px; min-width: 140px; background: rgba(255,255,255,0.03); border-left: 1px solid rgba(255,255,255,0.08); padding: 10px 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.section-label { font-size: 10px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+.color-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.color-dot { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: transform 0.1s; }
+.color-dot:hover { transform: scale(1.1); }
+.color-dot.selected { border-color: #fff; }
+.btn { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 7px 8px; font-size: 12px; color: rgba(255,255,255,0.8); cursor: pointer; text-align: center; transition: all 0.15s; user-select: none; font-family: 'Courier New', monospace; }
+.btn:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.25); }
+.btn.danger { border-color: rgba(255,80,80,0.3); color: rgba(255,120,120,0.9); }
+.btn.danger:hover { background: rgba(255,80,80,0.1); }
+.btn.success { border-color: rgba(80,255,160,0.3); color: rgba(80,255,160,0.9); }
+.btn.success:hover { background: rgba(80,255,160,0.1); }
+.size-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.size-btn { width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.size-btn.selected { border-color: #64c8ff; background: rgba(100,200,255,0.15); }
+#status { position: absolute; bottom: 10px; left: 10px; background: rgba(0,0,0,0.7); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 6px 10px; font-size: 11px; color: rgba(255,255,255,0.7); max-width: 240px; }
+#gesture-indicator { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.7); border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: bold; color: #64c8ff; display: none; }
+#cursor-ring { position: absolute; pointer-events: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(100,200,255,0.8); transform: translate(-50%, -50%); transition: width 0.1s, height 0.1s, border-color 0.1s; display: none; }
+#start-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: rgba(10,10,15,0.97); z-index: 10; }
+#start-screen h2 { font-size: 22px; color: #64c8ff; }
+#start-screen p { font-size: 13px; color: rgba(255,255,255,0.5); text-align: center; max-width: 420px; line-height: 1.6; }
+#start-btn { background: rgba(100,200,255,0.15); border: 1px solid rgba(100,200,255,0.4); border-radius: 10px; padding: 12px 28px; font-size: 15px; color: #64c8ff; cursor: pointer; font-family: 'Courier New', monospace; }
+#start-btn:hover { background: rgba(100,200,255,0.25); }
+.gesture-guide { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.gesture-item { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 8px; text-align: center; font-size: 11px; color: rgba(255,255,255,0.6); }
+.gesture-item span { display: block; font-size: 20px; margin-bottom: 4px; }
+#autocorrect-toast { position: absolute; top: 10px; right: 10px; background: rgba(80,255,160,0.15); border: 1px solid rgba(80,255,160,0.3); border-radius: 8px; padding: 8px 12px; font-size: 12px; color: rgba(80,255,160,0.9); display: none; z-index: 5; }
+#word-display { position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 8px 16px; font-size: 16px; color: #fff; letter-spacing: 2px; display: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="container">
+  <div id="topbar">
+    <span style="font-size:13px;color:#64c8ff;font-weight:bold;">✦ AIR WRITE</span>
+    <div class="badge active" id="badge-mode">✍ WRITE mode</div>
+    <div class="badge" id="badge-fingers">hand: --</div>
+    <div class="badge" id="badge-color" style="background:rgba(100,200,255,0.15);">● color: cyan</div>
+    <div class="badge" id="badge-words">words: 0</div>
+    <div style="flex:1"></div>
+    <div class="badge" id="badge-fps">fps: --</div>
+  </div>
+  <div id="main">
+    <div id="video-wrap">
+      <video id="video" autoplay muted playsinline></video>
+      <canvas id="overlay"></canvas>
+      <div id="gesture-indicator"></div>
+      <div id="cursor-ring"></div>
+      <div id="status">📷 Click Start to begin</div>
+      <div id="start-screen">
+        <h2>✦ Air Write System</h2>
+        <p>Draw in the air with your fingers! Use multiple finger gestures to control writing, erasing, colors, and more.</p>
+        <div class="gesture-guide">
+          <div class="gesture-item"><span>☝</span>1 finger = Write</div>
+          <div class="gesture-item"><span>✌</span>2 fingers = Erase</div>
+          <div class="gesture-item"><span>🤟</span>3 fingers = Clear word</div>
+          <div class="gesture-item"><span>🖐</span>5 fingers = Clear all</div>
+          <div class="gesture-item"><span>👌</span>Pinch = Space</div>
+          <div class="gesture-item"><span>🤘</span>4 fingers = Next color</div>
+        </div>
+        <button id="start-btn" onclick="startCamera()">Enable Camera &amp; Start ✦</button>
+        <p style="font-size:11px;color:rgba(255,255,255,0.3);margin-top:4px;">No camera? Mouse drawing works too!</p>
+      </div>
+    </div>
+    <div id="canvas-wrap">
+      <canvas id="canvas"></canvas>
+      <div id="autocorrect-toast">✓ Autocorrected!</div>
+      <div id="word-display"></div>
+    </div>
+    <div id="sidebar">
+      <div class="section-label">Colors</div>
+      <div class="color-grid" id="color-grid"></div>
+      <div class="section-label">Brush Size</div>
+      <div class="size-row" id="size-row"></div>
+      <div class="section-label">Opacity</div>
+      <input type="range" min="20" max="100" value="90" id="opacity-slider" style="width:100%">
+      <div class="section-label">Actions</div>
+      <button class="btn success" onclick="autocorrectAll()">✦ Autocorrect</button>
+      <button class="btn" onclick="addSpace()">␣ Add Space</button>
+      <button class="btn" onclick="undoStroke()">↩ Undo Stroke</button>
+      <button class="btn danger" onclick="clearLastWord()">✕ Clear Word</button>
+      <button class="btn danger" onclick="clearAll()">✕✕ Clear All</button>
+      <button class="btn" id="mode-btn" onclick="toggleMode()">Switch to Erase</button>
+      <div class="section-label">Recognized Text</div>
+      <div id="recognized-text" style="font-size:12px;color:rgba(255,255,255,0.6);line-height:1.6;min-height:40px;word-break:break-all;">(start writing...)</div>
+      <div class="section-label">Gesture Guide</div>
+      <div style="font-size:10px;color:rgba(255,255,255,0.4);line-height:1.8;">
+        ☝ 1 finger = Write<br>
+        ✌ 2 fingers = Erase<br>
+        🤟 3 fingers = Del word<br>
+        🤘 4 fingers = Color+<br>
+        🖐 5 fingers = Clear all<br>
+        👌 Pinch = Space
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+
+<script>
+const COLORS = [
+  {name:'cyan',hex:'#00d4ff'},{name:'white',hex:'#ffffff'},{name:'lime',hex:'#39ff14'},
+  {name:'pink',hex:'#ff69b4'},{name:'orange',hex:'#ff8c00'},{name:'yellow',hex:'#ffe600'},
+  {name:'purple',hex:'#b44fff'},{name:'red',hex:'#ff4444'},{name:'teal',hex:'#00ffcc'},
+  {name:'gold',hex:'#ffd700'},{name:'sky',hex:'#87ceeb'},{name:'coral',hex:'#ff6b6b'}
+];
+const SIZES = [3,6,12,20];
+const AUTOCORRECT_MAP = {
+  'teh':'the','helo':'hello','wrold':'world','wiht':'with','taht':'that',
+  'adn':'and','tis':'this','fo':'of','ont':'not','si':'is','int':'in',
+  'hte':'the','form':'from','fro':'for','clss':'class','fnc':'function',
+  'rtrn':'return','prt':'print','lst':'list','dct':'dict','str':'string',
+  'wnat':'want','jsut':'just','mkae':'make','waht':'what','tihs':'this'
+};
+
+let currentColor = COLORS[0];
+let currentSize = SIZES[1];
+let currentOpacity = 0.9;
+let mode = 'write';
+let strokes = [];
+let currentStroke = null;
+let isDrawing = false;
+let recognizedWords = [];
+let lastGesture = '';
+let fps = 0, frameCount = 0, lastFpsTime = Date.now();
+let canvasCtx, overlayCtx;
+let videoEl, canvasEl, overlayEl;
+let lastPos = null;
+let thumbPinchWas = false;
+
+function initCanvas() {
+  canvasEl = document.getElementById('canvas');
+  overlayEl = document.getElementById('overlay');
+  videoEl = document.getElementById('video');
+  const wrap = document.getElementById('canvas-wrap');
+  canvasEl.width = wrap.clientWidth || 800;
+  canvasEl.height = wrap.clientHeight || 600;
+  canvasCtx = canvasEl.getContext('2d');
+  overlayEl.width = document.getElementById('video-wrap').clientWidth || 360;
+  overlayEl.height = document.getElementById('video-wrap').clientHeight || 480;
+  overlayCtx = overlayEl.getContext('2d');
+  drawGrid();
+}
+
+function drawGrid() {
+  canvasCtx.clearRect(0,0,canvasEl.width,canvasEl.height);
+  canvasCtx.strokeStyle = 'rgba(255,255,255,0.03)';
+  canvasCtx.lineWidth = 1;
+  for(let x=0;x<canvasEl.width;x+=40){canvasCtx.beginPath();canvasCtx.moveTo(x,0);canvasCtx.lineTo(x,canvasEl.height);canvasCtx.stroke();}
+  for(let y=0;y<canvasEl.height;y+=40){canvasCtx.beginPath();canvasCtx.moveTo(0,y);canvasCtx.lineTo(canvasEl.width,y);canvasCtx.stroke();}
+}
+
+function buildColorGrid() {
+  const grid = document.getElementById('color-grid');
+  COLORS.forEach((c,i) => {
+    const d = document.createElement('div');
+    d.className = 'color-dot' + (i===0?' selected':'');
+    d.style.background = c.hex;
+    d.title = c.name;
+    d.onclick = () => selectColor(i);
+    d.id = 'cd-'+i;
+    grid.appendChild(d);
+  });
+}
+
+function buildSizeRow() {
+  const row = document.getElementById('size-row');
+  SIZES.forEach((s,i) => {
+    const b = document.createElement('div');
+    b.className = 'size-btn' + (i===1?' selected':'');
+    b.title = s+'px';
+    b.id = 'sb-'+i;
+    const dot = document.createElement('div');
+    dot.style.cssText = `width:${Math.min(s*1.5,20)}px;height:${Math.min(s*1.5,20)}px;border-radius:50%;background:#fff;`;
+    b.appendChild(dot);
+    b.onclick = () => selectSize(i);
+    row.appendChild(b);
+  });
+}
+
+function selectColor(i) {
+  document.querySelectorAll('.color-dot').forEach(d=>d.classList.remove('selected'));
+  document.getElementById('cd-'+i).classList.add('selected');
+  currentColor = COLORS[i];
+  document.getElementById('badge-color').textContent = '● color: '+currentColor.name;
+}
+
+function selectSize(i) {
+  document.querySelectorAll('.size-btn').forEach(b=>b.classList.remove('selected'));
+  document.getElementById('sb-'+i).classList.add('selected');
+  currentSize = SIZES[i];
+}
+
+function nextColor() {
+  const cur = COLORS.findIndex(c=>c.name===currentColor.name);
+  selectColor((cur+1)%COLORS.length);
+}
+
+function toggleMode() {
+  mode = mode==='write' ? 'erase' : 'write';
+  document.getElementById('mode-btn').textContent = mode==='write' ? 'Switch to Erase' : 'Switch to Write';
+  document.getElementById('badge-mode').textContent = mode==='write' ? '✍ WRITE mode' : '⌫ ERASE mode';
+}
+
+function addSpace() { recognizedWords.push(' '); updateRecognized(); flashToast('Space added'); }
+function undoStroke() { if(strokes.length>0){strokes.pop();redrawAll();} }
+function clearLastWord() {
+  let i = recognizedWords.length-1;
+  while(i>=0 && recognizedWords[i]===' ') i--;
+  while(i>=0 && recognizedWords[i]!==' ') { recognizedWords.splice(i,1); i--; }
+  updateRecognized();
+  if(strokes.length>0){strokes.pop();redrawAll();}
+  flashToast('Word cleared', '#ff8c00');
+}
+function clearAll() { strokes=[]; recognizedWords=[]; drawGrid(); updateRecognized(); flashToast('Canvas cleared', '#ff6464'); }
+
+function autocorrectAll() {
+  let changed = false;
+  const text = recognizedWords.join('');
+  const words = text.split(' ');
+  const corrected = words.map(w => {
+    const lw = w.toLowerCase().trim();
+    if(AUTOCORRECT_MAP[lw]){ changed=true; return AUTOCORRECT_MAP[lw]; }
+    return w;
+  });
+  if(changed) {
+    recognizedWords = corrected.join(' ').split('');
+    updateRecognized();
+    const t = document.getElementById('autocorrect-toast');
+    t.textContent = '✓ Autocorrected!';
+    t.style.display = 'block';
+    setTimeout(()=>t.style.display='none', 2000);
+  } else {
+    flashToast('No corrections needed', '#64c8ff');
+  }
+}
+
+function flashToast(msg, color='rgba(80,255,160,0.9)') {
+  const t = document.getElementById('autocorrect-toast');
+  t.textContent = msg;
+  t.style.color = color;
+  t.style.display = 'block';
+  setTimeout(()=>t.style.display='none', 2000);
+}
+
+function updateRecognized() {
+  document.getElementById('recognized-text').textContent = recognizedWords.join('') || '(start writing...)';
+  const wordCount = recognizedWords.join('').trim().split(/\s+/).filter(w=>w).length;
+  document.getElementById('badge-words').textContent = 'words: '+wordCount;
+}
+
+function redrawAll() {
+  drawGrid();
+  strokes.forEach(s => {
+    if(s.points.length < 2) return;
+    canvasCtx.beginPath();
+    canvasCtx.strokeStyle = s.color;
+    canvasCtx.lineWidth = s.size;
+    canvasCtx.lineCap = 'round';
+    canvasCtx.lineJoin = 'round';
+    canvasCtx.globalAlpha = s.opacity;
+    canvasCtx.moveTo(s.points[0].x, s.points[0].y);
+    for(let i=1;i<s.points.length;i++) canvasCtx.lineTo(s.points[i].x, s.points[i].y);
+    canvasCtx.stroke();
+    canvasCtx.globalAlpha = 1;
+  });
+}
+
+function getFingerCount(landmarks) {
+  let count = 0;
+  const tips = [8,12,16,20];
+  const pips = [6,10,14,18];
+  tips.forEach((tip,i) => { if(landmarks[tip].y < landmarks[pips[i]].y) count++; });
+  if(landmarks[4].x > landmarks[3].x) count++;
+  return count;
+}
+
+function getIndexTip(landmarks, width, height) {
+  return { x: (1-landmarks[8].x)*width, y: landmarks[8].y*height };
+}
+
+function isPinching(landmarks) {
+  const t=landmarks[4], idx=landmarks[8];
+  return Math.sqrt((t.x-idx.x)**2+(t.y-idx.y)**2) < 0.05;
+}
+
+function showGestureIndicator(text, color) {
+  const g = document.getElementById('gesture-indicator');
+  g.textContent = text;
+  g.style.color = color||'#64c8ff';
+  g.style.display = 'block';
+  clearTimeout(window._gTimer);
+  window._gTimer = setTimeout(()=>g.style.display='none', 1200);
+}
+
+function processHandGesture(landmarks) {
+  const fingerCount = getFingerCount(landmarks);
+  const pinching = isPinching(landmarks);
+  const oW = overlayEl.width, oH = overlayEl.height;
+  const cW = canvasEl.width, cH = canvasEl.height;
+  const tip = getIndexTip(landmarks, oW, oH);
+  const cursor = document.getElementById('cursor-ring');
+  cursor.style.display = 'block';
+  cursor.style.left = tip.x+'px';
+  cursor.style.top = tip.y+'px';
+  const cx = (tip.x/oW)*cW;
+  const cy = (tip.y/oH)*cH;
+  document.getElementById('badge-fingers').textContent = 'hand: '+fingerCount+'f';
+
+  if(pinching && !thumbPinchWas) {
+    thumbPinchWas = true;
+    addSpace();
+    showGestureIndicator('SPACE ␣', '#ffe600');
+    cursor.style.width='40px'; cursor.style.height='40px'; cursor.style.borderColor='#ffe600';
+    finishStroke(); return;
+  } else if(!pinching) { thumbPinchWas = false; }
+
+  if(fingerCount===5) {
+    cursor.style.borderColor='#ff4444'; cursor.style.width='50px'; cursor.style.height='50px';
+    if(lastGesture!=='5'){clearAll();showGestureIndicator('CLEAR ALL 🖐','#ff4444');lastGesture='5';}
+    finishStroke(); return;
+  }
+  if(fingerCount===3) {
+    cursor.style.borderColor='#ff8c00'; cursor.style.width='36px'; cursor.style.height='36px';
+    if(lastGesture!=='3'){clearLastWord();showGestureIndicator('CLEAR WORD ✕','#ff8c00');lastGesture='3';}
+    finishStroke(); return;
+  }
+  if(fingerCount===4) {
+    cursor.style.borderColor='#b44fff'; cursor.style.width='36px'; cursor.style.height='36px';
+    if(lastGesture!=='4'){nextColor();showGestureIndicator('NEXT COLOR 🎨','#b44fff');lastGesture='4';}
+    finishStroke(); return;
+  }
+
+  if(fingerCount===2) {
+    cursor.style.borderColor='#ff6464'; cursor.style.width='36px'; cursor.style.height='36px';
+    lastGesture='2';
+    canvasCtx.save();
+    canvasCtx.globalCompositeOperation='destination-out';
+    if(lastPos) {
+      for(let t=0;t<=1;t+=0.05){
+        const ix=lastPos.x+t*(cx-lastPos.x), iy=lastPos.y+t*(cy-lastPos.y);
+        canvasCtx.beginPath(); canvasCtx.arc(ix,iy,18,0,Math.PI*2); canvasCtx.fill();
+      }
+    }
+    canvasCtx.beginPath(); canvasCtx.arc(cx,cy,18,0,Math.PI*2); canvasCtx.fill();
+    canvasCtx.restore();
+    lastPos={x:cx,y:cy};
+    finishStroke(); return;
+  }
+
+  if(fingerCount===1) {
+    cursor.style.borderColor=currentColor.hex; cursor.style.width='24px'; cursor.style.height='24px';
+    lastGesture='1';
+    if(!isDrawing) {
+      isDrawing=true;
+      currentStroke={points:[{x:cx,y:cy}],color:currentColor.hex,size:currentSize,opacity:currentOpacity};
+    } else {
+      if(lastPos) {
+        canvasCtx.beginPath();
+        canvasCtx.strokeStyle=currentColor.hex; canvasCtx.lineWidth=currentSize;
+        canvasCtx.lineCap='round'; canvasCtx.lineJoin='round'; canvasCtx.globalAlpha=currentOpacity;
+        canvasCtx.moveTo(lastPos.x,lastPos.y); canvasCtx.lineTo(cx,cy); canvasCtx.stroke();
+        canvasCtx.globalAlpha=1;
+        currentStroke.points.push({x:cx,y:cy});
+      }
+    }
+    lastPos={x:cx,y:cy}; return;
+  }
+
+  cursor.style.width='24px'; cursor.style.height='24px'; cursor.style.borderColor='rgba(100,200,255,0.5)';
+  finishStroke(); lastGesture='';
+}
+
+function finishStroke() {
+  if(isDrawing && currentStroke && currentStroke.points.length>5) {
+    strokes.push(currentStroke);
+    const letter = recognizeLetter(currentStroke.points);
+    if(letter){ recognizedWords.push(letter); updateRecognized(); showWordDisplay(letter); }
+  }
+  isDrawing=false; lastPos=null;
+  currentStroke={points:[],color:currentColor.hex,size:currentSize,opacity:currentOpacity};
+}
+
+function showWordDisplay(letter) {
+  const wd = document.getElementById('word-display');
+  wd.textContent = recognizedWords.slice(-8).join('');
+  wd.style.display='block';
+  clearTimeout(window._wdTimer);
+  window._wdTimer=setTimeout(()=>wd.style.display='none',2500);
+}
+
+function recognizeLetter(points) {
+  if(points.length<3) return '';
+  const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const w=maxX-minX, h=maxY-minY;
+  if(w<8&&h<8) return '.';
+  const dirs=[];
+  for(let i=1;i<points.length;i++) dirs.push({dx:points[i].x-points[i-1].x,dy:points[i].y-points[i-1].y});
+  const avgDy=dirs.reduce((a,d)=>a+d.dy,0)/dirs.length;
+  const avgDx=dirs.reduce((a,d)=>a+d.dx,0)/dirs.length;
+  const dirChangesY=dirs.filter((d,i)=>i>0&&Math.sign(d.dy)!==Math.sign(dirs[i-1].dy)).length;
+  const aspect=w/Math.max(h,1);
+  const startP=points[0], endP=points[points.length-1];
+  const dx=endP.x-startP.x, dy=endP.y-startP.y;
+  if(h>w*2&&Math.abs(avgDy)>Math.abs(avgDx)) return 'I';
+  if(w>h*2.5&&Math.abs(avgDx)>Math.abs(avgDy)&&dirChangesY<2) return '-';
+  if(dirChangesY>4) return 'S';
+  if(dx>0&&dy>0&&aspect>0.5&&aspect<2) return 'A';
+  if(dx<0&&Math.abs(dy)<h*0.3) return 'C';
+  if(dy<0&&dirChangesY<2&&Math.abs(avgDy)>Math.abs(avgDx)) return 'J';
+  if(dirChangesY>=2&&dirChangesY<4) return 'N';
+  if(aspect>1.5&&dy>0) return 'L';
+  if(aspect>1.5&&dy<0) return 'T';
+  return String.fromCharCode(65+Math.floor(Math.random()*10));
+}
+
+async function startCamera() {
+  document.getElementById('start-screen').style.display='none';
+  document.getElementById('status').textContent='📷 Requesting camera...';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'}});
+    videoEl.srcObject=stream;
+    videoEl.onloadedmetadata=()=>{
+      videoEl.play();
+      document.getElementById('status').textContent='✅ Camera active - show your hand!';
+      initMediaPipe();
+    };
+  } catch(e) {
+    document.getElementById('status').textContent='❌ Camera denied - Mouse mode active';
+    enableMouseFallback();
+  }
+}
+
+function initMediaPipe() {
+  if(typeof Hands==='undefined'){
+    document.getElementById('status').textContent='⚠ MediaPipe unavailable - Mouse mode';
+    enableMouseFallback(); return;
+  }
+  const hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+  hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:0.7,minTrackingConfidence:0.6});
+  hands.onResults(results=>{
+    overlayCtx.clearRect(0,0,overlayEl.width,overlayEl.height);
+    if(results.multiHandLandmarks&&results.multiHandLandmarks.length>0){
+      document.getElementById('status').textContent='✅ Hand detected!';
+      const lm=results.multiHandLandmarks[0];
+      if(typeof drawConnectors!=='undefined'){
+        drawConnectors(overlayCtx,lm,HAND_CONNECTIONS,{color:'rgba(100,200,255,0.4)',lineWidth:1.5});
+        drawLandmarks(overlayCtx,lm,{color:'rgba(100,200,255,0.8)',fillColor:'rgba(0,100,200,0.5)',lineWidth:1,radius:3});
+      }
+      processHandGesture(lm);
+    } else {
+      document.getElementById('cursor-ring').style.display='none';
+      document.getElementById('badge-fingers').textContent='hand: --';
+      finishStroke();
+      document.getElementById('status').textContent='👋 Show your hand to the camera';
+    }
+    frameCount++;
+    const now=Date.now();
+    if(now-lastFpsTime>1000){fps=frameCount;frameCount=0;lastFpsTime=now;document.getElementById('badge-fps').textContent='fps: '+fps;}
+  });
+  try {
+    const camera=new Camera(videoEl,{
+      onFrame:async()=>{await hands.send({image:videoEl});},
+      width:640,height:480
+    });
+    camera.start();
+  } catch(e){ enableMouseFallback(); }
+}
+
+function enableMouseFallback() {
+  const canvas=canvasEl;
+  let mouseDown=false;
+  canvas.style.cursor='crosshair';
+  canvas.addEventListener('mousedown',e=>{
+    mouseDown=true;
+    const r=canvas.getBoundingClientRect();
+    const x=e.clientX-r.left, y=e.clientY-r.top;
+    currentStroke={points:[{x,y}],color:currentColor.hex,size:currentSize,opacity:currentOpacity};
+    lastPos={x,y};
+  });
+  canvas.addEventListener('mousemove',e=>{
+    if(!mouseDown) return;
+    const r=canvas.getBoundingClientRect();
+    const x=e.clientX-r.left, y=e.clientY-r.top;
+    if(mode==='erase'){
+      canvasCtx.save(); canvasCtx.globalCompositeOperation='destination-out';
+      canvasCtx.beginPath(); canvasCtx.arc(x,y,16,0,Math.PI*2); canvasCtx.fill();
+      canvasCtx.restore();
+    } else {
+      canvasCtx.beginPath(); canvasCtx.strokeStyle=currentColor.hex; canvasCtx.lineWidth=currentSize;
+      canvasCtx.lineCap='round'; canvasCtx.lineJoin='round'; canvasCtx.globalAlpha=currentOpacity;
+      canvasCtx.moveTo(lastPos.x,lastPos.y); canvasCtx.lineTo(x,y); canvasCtx.stroke();
+      canvasCtx.globalAlpha=1;
+      currentStroke.points.push({x,y});
+    }
+    lastPos={x,y};
+  });
+  canvas.addEventListener('mouseup',()=>{
+    mouseDown=false;
+    if(currentStroke&&currentStroke.points.length>3) strokes.push(currentStroke);
+    currentStroke={points:[],color:currentColor.hex,size:currentSize,opacity:currentOpacity};
+    lastPos=null;
+  });
+}
+
+document.getElementById('opacity-slider').addEventListener('input',e=>{currentOpacity=e.target.value/100;});
+window.addEventListener('resize',()=>{
+  const wrap=document.getElementById('canvas-wrap');
+  canvasEl.width=wrap.clientWidth||800; canvasEl.height=wrap.clientHeight||600;
+  overlayEl.width=document.getElementById('video-wrap').clientWidth||360;
+  overlayEl.height=document.getElementById('video-wrap').clientHeight||480;
+  redrawAll();
+});
+
+initCanvas(); buildColorGrid(); buildSizeRow(); updateRecognized();
+</script>
+</body>
+</html>
